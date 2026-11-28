@@ -1,4 +1,4 @@
-# Praan: Intelligent Coordination of IoT Systems
+# Intelligent Coordination of IoT Systems
 
 A Python-based simulation of an intelligent IoT coordination system that monitors indoor environmental conditions and coordinates multiple devices to maintain a comfortable and healthy indoor environment while considering energy consumption.
 
