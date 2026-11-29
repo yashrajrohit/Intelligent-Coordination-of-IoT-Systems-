@@ -1,229 +1,190 @@
 # Intelligent Coordination of IoT Systems
 
-A Python-based simulation of an intelligent IoT coordination system that monitors indoor environmental conditions and coordinates multiple devices to maintain a comfortable and healthy indoor environment while minimising energy consumption and unnecessary device cycling.
+A Python simulation that coordinates multiple smart indoor devices together—keeping temperature, humidity, CO₂, and PM2.5 within healthy comfort limits while avoiding wasted energy and constant device cycling.
 
 ---
 
-## 1. Project Overview
+## 1. What This Project Does
 
-**Praan** is a centralised closed-loop IoT coordination system designed to monitor and manage indoor environmental parameters through asynchronous sensor data, validation, hysteresis-assisted rule logic, and mathematical grid-search optimisation.
+In a smart room, devices don't act in isolation. Running a **Dehumidifier** or **Air Purifier** adds heat to the room. Opening **Ventilation** clears out CO₂, **but** brings in outdoor heat and humidity. If every device only looks at its own sensor, they end up fighting each other and burning electricity.
 
-The system continuously monitors:
-- **Temperature** (°C)
-- **Relative Humidity** (%)
-- **Carbon Dioxide (CO₂)** concentration (ppm)
-- **Particulate Matter (PM2.5)** (µg/m³)
+This project simulates a **central brain** that reads sensor data every minute for **24 hours (`1440` minutes)**, checks if readings are valid and fresh, predicts what each device will do, and picks the best combination of device speeds (`0%` to `100%`) so all four indoor conditions stay healthy together.
 
-Based on validated sensor readings, a central controller identifies environmental violations, accounts for cross-device secondary effects (waste heat, airflow thermal/moisture exchange), handles device faults with fallbacks, and selects optimal operating intensities across six IoT devices.
-
----
-
-## 2. Project Objectives
-
-- Simulate an indoor IoT environment with realistic physical coupling.
-- Collect asynchronous, noisy readings from multiple environmental sensors.
-- Validate sensor readings and reject out-of-range or stale data.
-- Coordinate multiple devices through a central controller without conflicting actions.
-- Optimise device operating intensities using grid search over energy, target violations, and switching cost.
-- Simulate dynamic 24-hour disturbances (occupancy spikes, outdoor shifts, PM2.5 spikes, and device unavailability).
-- Evaluate system performance across compliance, energy efficiency, response time, stability, operational efficiency, and fault tolerance.
+### Target Indoor Comfort Limits
+| Parameter | Target Range | Why It Matters |
+| :--- | :--- | :--- |
+| **Temperature** | `22–25°C` | Thermal comfort without over-cooling or overheating |
+| **Relative Humidity** | `40–60%` | Prevents dry air discomfort and dampness/mold |
+| **CO₂** | Below `800 ppm` | Keeps air fresh and prevents drowsiness |
+| **PM2.5** | Below `15 µg/m³` | Keeps fine dust/particulate pollution safe |
 
 ---
 
-## 3. System Architecture
+## 2. How the System Works
 
-The system follows a **centralised closed-loop control architecture**:
+The system runs a closed feedback loop every simulated minute:
 
 ```text
-          Environmental Sensors (1 / 2 / 3 min intervals + noise)
-                    |
-                    v
-              Sensor Manager
-                    |
-                    v
-               Data Manager
-          (Range Bounds & max_age Filtering)
-                    |
-                    v
-             Central Controller
-          (Hysteresis + Cross-Device Coupling + Fault Fallback)
-                    |
-                    v
-                Optimizer
-          (Physics Prediction + Grid Search Cost Minimization)
-                    |
-                    v
-               Device Manager
-          (6 IoT Devices + response_time Ramping)
-                    |
-                    v
-              Room Environment
-          (Heat, Moisture, CO2, PM2.5 + Outdoor Coupling)
-                    |
-                    +------ Feedback Loop (1-min timestep)
+  Room Environment & People
+             |
+             v
+      Sensor Manager         (Reads sensors at 1 / 2 / 3 min intervals with noise)
+             |
+             v
+       Data Manager          (Checks realistic bounds & rejects outdated readings)
+             |
+             v
+    Central Controller       (Detects issues with hysteresis + handles faults)
+             |
+             v
+         Optimizer           (Tests 0%–100% speeds and picks the lowest-cost option)
+             |
+             v
+      Device Manager         (Ramps the 6 IoT devices smoothly using response times)
+             |
+             +-----> Updates Room Environment (Next Minute)
 ```
 
-### Main Components
-
-| File / Component | Responsibility |
+### Project Files
+| File | What It Does |
 | :--- | :--- |
-| [environment.py](environment.py) | Models the `144 m³` room and updates Temperature, Humidity, CO₂, PM2.5, and ventilation air-exchange effects. |
-| [occupancy.py](occupancy.py) | Models occupant heat (`100 W/person`), moisture (`50 g/h/person`), and CO₂ (`18 L/h/person`) generation. |
-| [sensor.py](sensor.py) / [sensor_manager.py](sensor_manager.py) | Simulates 4 environmental sensors with staggered reporting intervals (`1, 1, 2, 3` min) and `±0.5` uniform noise. |
-| [data_manager.py](data_manager.py) | Validates physical ranges and enforces `max_age` freshness (`2, 2, 4, 6` min) before readings reach the controller. |
-| [controller.py](controller.py) | Applies hysteresis bands, coordinates devices sequentially to account for secondary loads, and activates fallbacks on device faults. |
-| [optimizer.py](optimizer.py) | Evaluates `0%–100%` intensities (in `10%` steps) against physics predictions, energy cost, violation penalty, and switching cost. |
-| [devices.py](devices.py) / [device_manager.py](device_manager.py) | Models all 6 devices (`BaseDevice` ramping via `response_time`, availability flags, power, and heat generation). |
-| [simulation.py](simulation.py) | Runs the `1440`-minute (24-hour) loop and injects dynamic Task C disturbances. |
-| [evaluation.py](evaluation.py) | Computes compliance, energy, response time, stability, operational efficiency, fault tolerance, and generates `plots/`. |
-| [main.py](main.py) | Entry point wiring all components and launching the simulation. |
+| [main.py](main.py) | Sets up all components and starts the 24-hour simulation. |
+| [environment.py](environment.py) | Models the room (`8 m × 6 m × 3 m = 144 m³`) and updates temperature, humidity, CO₂, PM2.5, and outdoor air exchange. |
+| [occupancy.py](occupancy.py) | Calculates how much heat (`100 W`), moisture (`50 g/h`), and CO₂ (`18 L/h`) each person adds to the room. |
+| [sensor.py](sensor.py) / [sensor_manager.py](sensor_manager.py) | Simulates 4 sensors reporting at different intervals (`1 min` Temp/Humidity, `2 min` CO₂, `3 min` PM2.5) with small random noise (`±0.5`). |
+| [data_manager.py](data_manager.py) | Rejects impossible sensor values and stale readings older than `max_age` (`2, 2, 4, 6` min). |
+| [controller.py](controller.py) | Decides which devices should run, prevents conflicting devices from running together, and switches to backup devices on faults. |
+| [optimizer.py](optimizer.py) | Runs grid search (`0%` to `100%` in `10%` steps) using physics equations to balance comfort violations against power usage. |
+| [devices.py](devices.py) / [device_manager.py](device_manager.py) | Models all 6 devices, including power draw, waste heat, availability, and gradual speed ramping (`response_time`). |
+| [simulation.py](simulation.py) | Runs the `1440`-minute loop and triggers realistic daytime events (crowds, outdoor heat, pollution, device fault). |
+| [evaluation.py](evaluation.py) | Scores compliance, energy, response time, stability, efficiency, and fault tolerance, and saves the plots in `plots/`. |
 
 ---
 
-## 4. Controlled Devices
+## 3. The Six Devices Being Coordinated
 
-| Device | Primary Function | Max Capacity | Max Power | Secondary Effects & Response Time |
+| Device | Main Job | Max Capacity | Max Power | Side Effects & Response Time |
 | :--- | :--- | :--- | :--- | :--- |
-| **HVAC** | Controls room temperature (Cooling & Heating) | `3000 W` | `1200 W` | High energy draw; `10 min` response |
-| **Ventilation** | Fresh-air exchange to reduce CO₂ | `500 m³/h` | `300 W` | Transfers outdoor heat & moisture; `5 min` response |
-| **Air Purifier** | Reduces PM2.5 concentration | `20 µg/m³/h` | `200 W` | Generates up to `50 W` heat; `5 min` response |
-| **Dehumidifier** | Reduces relative humidity | `500 g/h` | `500 W` | Generates up to `150 W` heat; `8 min` response |
-| **Humidifier** | Increases relative humidity | `400 g/h` | `300 W` | Adds moisture; `8 min` response |
-| **Exhaust Fan** | Stale air extraction / backup ventilation | `500 m³/h` | `250 W` | Assists CO₂/humidity during peak load or faults; `3 min` response |
-
-Each device ramps smoothly toward its `target_intensity` according to its `response_time` (`100 / response_time` % per minute).
+| **HVAC** | Cools or heats the room | `3000 W` | `1200 W` | Highest power consumer; `10 min` ramp |
+| **Ventilation** | Brings in fresh outdoor air to cut CO₂ | `500 m³/h` | `300 W` | Changes indoor heat & humidity based on outdoor weather; `5 min` ramp |
+| **Air Purifier** | Filters out PM2.5 dust | `20 µg/m³/h` | `200 W` | Gives off up to `50 W` of heat; `5 min` ramp |
+| **Dehumidifier** | Pulls excess moisture from the air | `500 g/h` | `500 W` | Gives off up to `150 W` of heat; `8 min` ramp |
+| **Humidifier** | Adds moisture when air is too dry | `400 g/h` | `300 W` | Helps raise humidity in dry conditions; `8 min` ramp |
+| **Exhaust Fan** | Extracts stale air | `500 m³/h` | `250 W` | Acts as backup/boost when Ventilation hits max capacity or fails; `3 min` ramp |
 
 ---
 
-## 5. Environmental Target Conditions
+## 4. How Smart Decisions & Trade-offs Work
 
-| Parameter | Target Range | Hysteresis Latch (ON / OFF) |
-| :--- | :--- | :--- |
-| **Temperature** | `22–25°C` | Cool `> 24.6°C` until `≤ 23.6°C`; Heat `< 22.3°C` until `≥ 23.1°C` |
-| **Relative Humidity** | `40–60%` | Dehumidify `> 58.5%` until `≤ 54.0%`; Humidify `< 41.5%` until `≥ 46.0%` |
-| **CO₂** | `< 800 ppm` | Ventilate `> 770 ppm` until `≤ 700 ppm` |
-| **PM2.5** | `< 15 µg/m³` | Purify `> 14.0 µg/m³` until `≤ 11.5 µg/m³` |
+1. **Grid Search Cost Function**:
+   For each active issue, the optimiser tests intensities $u \in \{0, 10, 20, \dots, 100\}\%$ and picks the lowest total cost:
 
----
+   $$J(u) = \alpha E(u) + \beta V(u) + \gamma |u - u_{\text{prev}}|$$
 
-## 6. Optimisation Approach
+   - $E(u)$: Energy used ($\text{Wh}$)
+   - $V(u)$: How far the predicted condition still is from the target range
+   - $|u - u_{\text{prev}}|$: A small penalty for changing speed too often, keeping devices steady
+   - Prioritisation ($\beta$): Humidity (`2000`) and Temperature (`1000`) have strong penalties alongside PM2.5 (`500`) and CO₂ (`10`), so health/comfort limits take priority over minor power savings when conditions are out of range.
 
-For each active issue, `Optimizer` performs a grid search over discrete intensities $u \in \{0, 10, 20, \dots, 100\}\%$ and selects the intensity minimising the combined cost:
+2. **Stopping Devices From Fighting Each Other**:
+   - All devices start at `0%` unless an issue is detected.
+   - Heating vs. Cooling and Humidifying vs. Dehumidifying are strictly mutually exclusive (`if / elif`), so they never run against each other.
+   - **Hysteresis bands** (for example, cooling turns ON above `24.6°C` and turns OFF once down to `23.6°C`) stop devices from rapidly flicking ON and OFF right at the threshold line.
 
-$$J(u) = \alpha E(u) + \beta V(u) + \gamma |u - u_{\text{prev}}|$$
-
-Where:
-- **$J(u)$**: Total estimated cost for candidate intensity $u$
-- **$E(u)$**: Estimated energy consumption over the step ($\text{Wh}$)
-- **$V(u)$**: Predicted threshold violation after the step
-- **$|u - u_{\text{prev}}|$**: Intensity switching penalty ($\gamma = 0.5$ for HVAC/Ventilation, $0.05$ for others) to prevent chattering
-- **Weighting factors**: $\alpha = 1.0$, with $\beta = 2000$ (Humidity), $\beta = 1000$ (Temperature), $\beta = 500$ (PM2.5), and $\beta = 10$ (CO₂)
-
-### Sequential Cross-Device Coordination
-To prevent devices from working against each other:
-1. **Default-OFF & Mutual Exclusion**: All devices default to `0%` unless required; `high_humidity` and `low_humidity` (and `high_temperature` and `low_temperature`) are mutually exclusive.
-2. **Causal Ordering**: `Controller` plans **Ventilation / Exhaust Fan** and **Air Purifier** and **Dehumidifier / Humidifier** *before* **HVAC**, passing the current step's planned waste heat (`AirPurifier` + `Dehumidifier`) and ventilation thermal load directly into `find_best_hvac_intensity()`.
+3. **Accounting for Side Effects**:
+   - The controller plans **Ventilation / Exhaust Fan**, **Air Purifier**, and **Dehumidifier / Humidifier** *first*, then passes their waste heat (`50 W` / `150 W` scaled by speed) and the outdoor heat brought in by ventilation directly into the **HVAC** calculation. That way, the HVAC immediately compensates instead of reacting late.
 
 ---
 
-## 7. Simulation Configuration & Dynamic Scenarios (Task C)
+## 5. Key Improvements Made Over the Initial Prototype
 
-| Parameter | Value |
-| :--- | :--- |
-| **Room Dimensions / Volume** | `8 m × 6 m × 3 m` (`144 m³`) |
-| **Initial Conditions** | `28°C`, `68% RH`, `1200 ppm CO₂`, `30 µg/m³ PM2.5`, `8` occupants |
-| **Duration / Timestep** | `24 hours` (`1440` iterations at `1 min` per step) |
+While polishing and testing the project, we fixed several bugs and upgraded the simulation so it reflects real-world IoT behaviour:
 
-To test **Dynamic Adaptation**, `Simulation.apply_dynamic_scenarios()` injects four real-world disturbances during the 24-hour run:
-- **06:00–09:00 (`360–540` min)**: Sudden occupancy spike (`8 → 14` people, doubling heat, moisture, and CO₂ load).
-- **11:00–13:00 (`660–780` min)**: Afternoon outdoor warming (`27°C`, `46% RH`) + outdoor PM2.5 spike (`+16 µg/m³/h`).
-- **16:00–17:00 (`960–1020` min)**: **Ventilation fault** (`is_available = False` for 60 minutes), testing fault-tolerant **Exhaust Fan** fallback.
-- **19:00–21:00 (`1140–1260` min)**: Low occupancy (`2` people) + cool dry outdoor air (`18°C`, `45% RH`), triggering reduced ventilation and **Humidifier** activation.
+- **Fixed code bugs & unit mismatches**: Removed dead/duplicate methods in `optimizer.py`, added the missing `find_best_humidifier_intensity()` method, fixed `AirPurifier.operate()` accidentally resetting `is_available`, fixed CO₂ dilution units in `simulation.py`, and fixed the time-axis label (`Hours`) in `evaluation.py`.
+- **Added realistic device response times**: Previously, `response_time` was only stored as a number. Now `BaseDevice.step()` smoothly ramps each device toward its target speed (`3` to `10` minutes depending on the device).
+- **Coupled outdoor weather & ventilation**: Ventilation now transfers real outdoor heat and moisture into the room instead of only changing CO₂.
+- **Reduced rapid cycling (chattering)**: Added hysteresis bands in `controller.py` and switching penalties in `optimizer.py`, cutting abrupt device switches down dramatically while saving energy (`~19.8 kWh` → `13.46 kWh`).
+- **Added dynamic 24-hour events & fault fallback**: Instead of keeping `8` people static all day, the simulation tests a crowd spike (`14` people), afternoon heat + PM2.5 spike, a 1-hour Ventilation breakdown (automatically handled by the **Exhaust Fan**), and a cool dry evening (`2` people) needing the **Humidifier**.
+- **Expanded evaluation metrics**: Added Response Time, System Stability (intensity steps), Operational Efficiency (average active devices), and Fault Tolerance tracking on top of Compliance and Energy.
 
-Run the simulation locally with:
+---
+
+## 6. Results & What Each Output Means
+
+Run the simulation anytime with:
 
 ```bash
 python main.py
 ```
 
----
+### Terminal Output 1: 24-Hour Simulation & Event Log
 
-## 8. Sensor Validation and Reliability
+![24-Hour Simulation Log](plots/simulation_logs.png)
 
-Before sensor values reach the controller, `DataManager` enforces:
-- **Physical range bounds**: Temperature `[-10, 60]°C`, Humidity `[0, 100]%`, CO₂ `[0, 10000] ppm`, PM2.5 `[0, 1000] µg/m³`.
-- **Freshness (`max_age`) checks**: Temperature `2 min`, Humidity `2 min`, CO₂ `4 min`, PM2.5 `6 min`.
-- **Stale fallback**: If a reading expires or is missing, `Controller.analyse_environment()` retains the last validated value (`last_status`) so transient dropouts do not halt control.
-
----
-
-## 9. Evaluation Results & Visualisations
-
-Measured output from the 24-hour simulation (`1440` minutes):
-
-| Evaluation Metric | Result |
-| :--- | :--- |
-| **Temperature Compliance (`22–25°C`)** | **97.78%** (Initial response: `32 min`) |
-| **Humidity Compliance (`40–60%`)** | **99.72%** (Initial response: `4 min`) |
-| **CO₂ Compliance (`< 800 ppm`)** | **98.89%** (Initial response: `16 min`) |
-| **PM2.5 Compliance (`< 15 µg/m³`)** | **96.11%** (Initial response: `47 min`) |
-| **Energy Efficiency (Total Energy)** | **13,487.88 Wh (`13.49 kWh`)** |
-| **System Stability (Intensity Steps > 5%)** | **217** across 24 hours |
-| **Operational Efficiency (Avg Active Devices)** | **1.96 / 6** devices active per minute |
-| **Fault Tolerance** | **60 / 60 fault minutes** covered via Exhaust Fan fallback |
-
-### Generated Plots (`plots/`)
-
-1. **Environmental Parameters Over Time** – Shows initial pulldown plus smooth containment of the occupancy spike (6–9 h), PM2.5/outdoor spike (11–13 h), ventilation fault (16–17 h), and cool evening shift (19–21 h).
-   ![Environmental Parameters Over Time](plots/environmental_parameters.png)
-2. **Device Operating Levels** – Shows gradual response-time ramping, Exhaust Fan backup during peak occupancy and the 16:00 fault, and low-chatter operation.
-   ![Device Operating Levels](plots/device_operating_levels.png)
-3. **Cumulative Energy Consumption** – Reaches `13.49 kWh` over 24 hours, with steeper slopes only during initial pulldown and the 11:00–13:00 outdoor heat/PM2.5 spike.
-   ![Cumulative Energy Consumption](plots/energy_consumption.png)
+**What this output shows:**
+- The room starts in an uncomfortable, stressed state (`28.0°C`, `68.0%` humidity, `1200 ppm` CO₂, `30.0 µg/m³` PM2.5, `8` people).
+- Every 3 hours, the simulation prints a health check (`T`, `RH`, `CO2`, `PM2.5`, and live `Power` draw in Watts).
+- You can clearly see the controller reacting to real-time changes throughout the day:
+  - **06:00 (Minute 360)**: People jump from `8` to `14` — the system ramps up airflow and cooling to keep conditions steady.
+  - **11:00 (Minute 660)**: Outdoor air heats to `27°C` and outdoor dust spikes (`+16 µg/m³/h` PM2.5) — power rises to `1100.0 W` at Hour 12 as the Air Purifier and HVAC fight the spike, holding PM2.5 at `12.60 µg/m³` (still safely under `15`).
+  - **16:00 (Minute 960)**: Ventilation fails (`unavailable`) for 1 hour — the **Exhaust Fan** immediately steps in as backup until Ventilation recovers at **17:00**.
+  - **19:00 (Minute 1140)**: Occupancy drops to `2` people and cool outdoor air (`18°C`) enters — total power drops down to `172.5 W` by Hour 21.
 
 ---
 
-## 10. Trade-off Analysis
+### Terminal Output 2: Final Evaluation Summary
 
-1. **CO₂ Ventilation vs. Temperature & Humidity (Task B Scenario)**:
-   - Fresh-air ventilation lowers CO₂, **but** simultaneously exchanges sensible heat (`0.335 × airflow × (T_out - T_in)`) and moisture (`airflow × (ρ_out - ρ_in)`) with the outdoors.
-   - When outdoor air is warm (`27°C` at 11:00), ventilation adds heat, so the controller increases **HVAC** intensity (`50%`) to compensate rather than sacrificing indoor air quality. When outdoor air is cool and dry (`18°C`, `45% RH` at 19:00), the controller throttles ventilation down (`20%`) and engages the **Humidifier** (`30–40%`) instead of running full airflow that would over-cool and over-dry the room.
-2. **Device Secondary Heat vs. HVAC Cooling**:
-   - Running the **Dehumidifier** (`150 W` heat) and **Air Purifier** (`50 W` heat) warms the room. Evaluating HVAC *after* humidity and PM2.5 planning lets HVAC anticipate that heat immediately instead of reacting one cycle late.
-3. **Immediate Corrections vs. Long-Term Efficiency**:
-   - Large threshold violations dominate the cost function via $\beta V(u)$, driving `80–100%` intensity during initial pulldown or sudden spikes (`06:00`, `11:00`). Once inside the hysteresis band, devices drop to `0%` or minimal maintenance intensity (`20%`), reducing energy use to `13.49 kWh` and avoiding rapid `0% ↔ 100%` cycling.
+![Simulation Evaluation Metrics](plots/simulation_evaluation.png)
 
----
-
-## 11. Balancing Conflicting Evaluation Metrics
-
-| Metric Conflict | Design Balance in Praan |
-| :--- | :--- |
-| **Threshold Compliance vs. Energy Efficiency** | Hysteresis bands (`23.6–24.6°C`, `54.0–58.5%`, `700–770 ppm`, `11.5–14.0 µg/m³`) keep parameters safely inside target limits without running devices continuously near hard boundaries. |
-| **Response Time vs. System Stability** | High $\beta$ weights give fast pulldown (`4–47 min`), while `response_time` ramping (`3–10 min`) and switching penalties ($\gamma |u - u_{\text{prev}}|$) prevent overshoot and actuator chatter (`217` steps over `1440` min). |
-| **Operational Efficiency vs. Fault Tolerance** | `ExhaustFan` remains idle (`0%`) during normal occupancy, avoiding wasted energy, and activates automatically only when `Ventilation` saturates (peak occupancy `06:00–09:00`) or fails (`16:00–17:00`). |
+**What each metric tells us:**
+- **Compliance (`95.76% – 99.72%`)**: Even starting from a bad initial room and getting hit with a crowd spike, pollution wave, and hardware failure, all four indoor parameters stayed inside their healthy limits for **96% to 99.7%** of the entire 24-hour day.
+- **Initial Response (`4` to `47 min`)**: Humidity entered target range in `4 min`, CO₂ in `16 min`, Temperature in `32 min`, and PM2.5 in `47 min`.
+- **Total Energy Consumed (`13.46 kWh`)**: Total electricity used over 24 hours across all 6 devices (`13,462.13 Wh`), kept low by turning off idle devices and letting cool evening air help cool the room.
+- **Stability (`212` steps `>5%`)**: Averaged across `1440` minutes and `6` devices, devices stayed smooth and steady without frantic rapid cycling.
+- **Operational Efficiency (`1.97 / 6` active devices)**: On average, fewer than **2 out of 6** devices were running at any given minute — devices only ran when genuinely needed.
+- **Fault Tolerance (`60/60` fault mins)**: During the entire 60-minute Ventilation outage, the **Exhaust Fan** automatically covered `100%` of the fault window so indoor air never went stale.
 
 ---
 
-## 12. Scaling to 100 Independent Rooms (Architecture Trade-offs)
+### Graph 1: Environmental Parameters Over Time
 
-If the system scales from 1 room to **100 independent rooms** sharing building infrastructure and a capped electrical power budget:
+![Environmental Parameters Over Time](plots/environmental_parameters.png)
 
-| Architecture | Pros | Cons |
-| :--- | :--- | :--- |
-| **Single Central Controller** | Global optimality across all rooms and shared power limits. | Single point of failure, high network bandwidth (`600+` devices, `400+` sensors/min), and combinatorial optimisation explosion. |
-| **Fully Decentralised (Local Only)** | Fast local response, fault-isolated per room, scales linearly. | Cannot enforce building-wide power caps or coordinate shared chillers/AHUs; rooms compete for limited energy. |
-| **Hierarchical Coordination (Recommended)** | Combines fast per-room control with global resource arbitration and resilience if the building link drops. | Slightly higher design complexity (two-tier protocol). |
-
-**Recommended Hierarchical Design**:
-- **Tier 1 — Local Room Controllers**: Each room runs the existing `SensorManager → DataManager → Controller → Optimizer` loop locally for sub-minute closed-loop control, sensor filtering, and local fault fallback.
-- **Tier 2 — Central Building Coordinator**: Allocates dynamic power budgets ($P_{\text{max}, r}$) and shared HVAC/ventilation plant capacity across the 100 rooms based on each room's occupancy, priority tier, and current violation severity ($\beta V$), ensuring total building draw never exceeds grid/backup limits.
+**What this graph signifies:**
+- **Top-Left (Temperature)**: Drops quickly from `28°C` into the `22–25°C` safe zone (between the green and red dashed lines) and gently glides between `23.8°C` and `24.5°C` thanks to the hysteresis band—never crossing `25°C` again.
+- **Top-Right (Humidity)**: Pulls down rapidly from `68%` to `~45%`. Around Hour 11–13, warm outdoor air pushes humidity up toward `58%`, **but** it stays below the `60%` red limit. Around Hour 20 (cool dry outdoor air + 2 people), it dips near `42%` where the Humidifier catches it before it drops below `40%`.
+- **Bottom-Left (CO₂)**: Drops from `1200 ppm` to `~710 ppm` in minutes. The plateau around `780 ppm` between Hours `6–9` is the `14`-person crowd spike (held safely below `800 ppm`), and the bump at Hours `16–17` shows the Exhaust Fan seamlessly holding CO₂ under `800 ppm` while Ventilation was offline.
+- **Bottom-Right (PM2.5)**: Drops linearly from `30 µg/m³` down to `10–11 µg/m³`. Between Hours `11–13`, the sudden outdoor dust spike pushes it briefly right to `15 µg/m³`, and the Air Purifier immediately knocks it back down into the safe zone.
 
 ---
 
-## 13. Current Limitations & Future Work
+### Graph 2: IoT Device Operating Levels
 
-- Simulation-only prototype (no physical MQTT/BACnet hardware drivers; sensor noise and disturbances are synthetic).
-- Single-step lookahead grid search rather than multi-horizon Model Predictive Control (MPC).
-- Simplified single-zone well-mixed air assumption without wall thermal mass stratification or explicit humidifier particulate side-effects.
-- Future work includes multi-step MPC, adaptive online learning of room thermal/moisture parameters, and a multi-room hierarchical simulator.
+![IoT Device Operating Levels](plots/device_operating_levels.png)
+
+**What this graph signifies:**
+- Shows **which devices worked, when they worked, and at what intensity (`0–100%`)**—proving that all 6 devices coordinate rather than running blindly:
+  - **Hour 0–1**: `HVAC` (blue), `Air Purifier` (green), `Ventilation` (orange), and `Dehumidifier` (red) ramp up together to fix the bad starting room, then power down once comfortable.
+  - **Hours 6–9**: `Ventilation` hits `100%` and `Exhaust Fan` (brown) assists at `40%` for the `14`-person crowd; `HVAC` steps up to `50%` to handle the extra body heat.
+  - **Hours 11–13**: `Air Purifier` (green) jumps to `100%` to clear the PM2.5 spike while `HVAC` runs at `50–90%` to offset the `27°C` outdoor air.
+  - **Hours 16–17**: `Ventilation` (orange) drops straight to `0%` during its simulated failure, and `Exhaust Fan` (brown) immediately jumps to `80%` to take its place.
+  - **Hours 19–21**: With only `2` people and cool `18°C` outdoor air, `HVAC` stays OFF (`0%`), `Ventilation` throttles down to `20%`, and `Humidifier` (purple) turns on (`30–40%`) to stop the air from getting too dry.
+
+---
+
+### Graph 3: Cumulative Energy Consumption
+
+![Cumulative Energy Consumption](plots/energy_consumption.png)
+
+**What this graph signifies:**
+- Shows total energy climbing smoothly over the 24 hours to **`13.46 kWh`**.
+- **Steeper slopes** appear only when heavy correction is truly needed: during the initial cooldown (**Hours 0–1**) and during the afternoon heat + pollution spike (**Hours 11–13**).
+- **Flatter slopes** appear during calm periods (especially **Hours 19–21** when cool outdoor air helps keep HVAC off), visually confirming the energy savings of smart coordination.
+
+---
+
+## 7. Current Limitations
+
+- **Simulated hardware**: Sensors, noise, and device actuation run in Python memory rather than real physical hardware / MQTT brokers.
+- **Single-step lookahead**: The optimiser predicts one minute ahead per step rather than planning over a multi-hour forecast window.
+- **Single-zone room**: Assumes well-mixed indoor air in one room without wall thermal inertia or multi-room airflow sharing.
