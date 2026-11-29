@@ -183,7 +183,25 @@ python main.py
 
 ---
 
-## 7. Current Limitations
+## 7. Before vs. After: Initial Submission Graphs vs. Improved Results
+
+To keep a clear record of how the system evolved, the original pre-improvement baseline graphs (`plots/initial_*.png`) are preserved alongside the updated results above.
+
+### Initial Baseline (Static `8` People, No Hysteresis, No Switching Penalty)
+
+| Initial Environmental Parameters | Initial Device Operating Levels | Initial Energy Consumption |
+| :---: | :---: | :---: |
+| ![Initial Environmental Parameters](plots/initial_environmental_parameters.png) | ![Initial Device Operating Levels](plots/initial_device_operating_levels.png) | ![Initial Energy Consumption](plots/initial_energy_consumption.png) |
+
+**What the early graphs showed (and why we improved them):**
+- **Rapid device chattering (Middle)**: Without hysteresis or switching penalties, `HVAC` and `Dehumidifier` kept flipping rapidly between `0%` and `100%` every time a reading crossed the boundary.
+- **Borderline parameter drift (Left)**: Temperature hovered right on `25°C`, CO₂ sawtoothed repeatedly across `800 ppm`, and PM2.5 flattened right above `15 µg/m³` instead of dropping comfortably inside the safe zone.
+- **Higher energy usage (Right)**: Because devices were constantly pulsing at high power with a static `8`-person room, cumulative energy climbed steadily to **`~19.8 kWh`** over 24 hours.
+- **Improved Version Impact**: Adding hysteresis bands, response-time ramping, outdoor coupling, and dynamic events dropped 24-hour energy down to **`13.46 kWh`** (~32% savings), kept all 4 parameters **95.76%–99.72% compliant** even during crowd/dust/fault disturbances, and made device behaviour visibly smoother.
+
+---
+
+## 8. Current Limitations
 
 - **Simulated hardware**: Sensors, noise, and device actuation run in Python memory rather than real physical hardware / MQTT brokers.
 - **Single-step lookahead**: The optimiser predicts one minute ahead per step rather than planning over a multi-hour forecast window.
