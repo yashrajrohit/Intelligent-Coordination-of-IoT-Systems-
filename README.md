@@ -183,21 +183,28 @@ python main.py
 
 ---
 
-## 7. Before vs. After: Initial Submission Graphs vs. Improved Results
+## 7. Before vs. After: Initial Submission vs. Improved Results
 
-To keep a clear record of how the system evolved, the original pre-improvement baseline graphs (`plots/initial_*.png`) are preserved alongside the updated results above.
+To keep a clear record of how the system evolved, the original pre-deadline evaluation output and graphs (`plots/initial_*.png`) are preserved alongside the updated results above.
 
-### Initial Baseline (Static `8` People, No Hysteresis, No Switching Penalty)
+### Initial Baseline Output (Static `8` People, No Hysteresis, No Switching Penalty)
+
+![Initial Simulation Evaluation](plots/initial_simulation_evaluation.png)
 
 | Initial Environmental Parameters | Initial Device Operating Levels | Initial Energy Consumption |
 | :---: | :---: | :---: |
 | ![Initial Environmental Parameters](plots/initial_environmental_parameters.png) | ![Initial Device Operating Levels](plots/initial_device_operating_levels.png) | ![Initial Energy Consumption](plots/initial_energy_consumption.png) |
 
-**What the early graphs showed (and why we improved them):**
-- **Rapid device chattering (Middle)**: Without hysteresis or switching penalties, `HVAC` and `Dehumidifier` kept flipping rapidly between `0%` and `100%` every time a reading crossed the boundary.
-- **Borderline parameter drift (Left)**: Temperature hovered right on `25°C`, CO₂ sawtoothed repeatedly across `800 ppm`, and PM2.5 flattened right above `15 µg/m³` instead of dropping comfortably inside the safe zone.
-- **Higher energy usage (Right)**: Because devices were constantly pulsing at high power with a static `8`-person room, cumulative energy climbed steadily to **`~19.8 kWh`** over 24 hours.
-- **Improved Version Impact**: Adding hysteresis bands, response-time ramping, outdoor coupling, and dynamic events dropped 24-hour energy down to **`13.46 kWh`** (~32% savings), kept all 4 parameters **95.76%–99.72% compliant** even during crowd/dust/fault disturbances, and made device behaviour visibly smoother.
+### Side-by-Side Comparison
+
+| Metric | Initial Submission | Improved Version | Why It Changed |
+| :--- | :---: | :---: | :--- |
+| **Temperature Compliance** | `14.03%` | **`97.78%`** | Hysteresis band keeps room safely at `23.6–24.6°C` instead of hovering right on `25.0°C` |
+| **Humidity Compliance** | `78.61%` | **`99.72%`** | Hysteresis + Humidifier fallback keeps humidity smoothly inside `40–60%` |
+| **CO₂ Compliance** | `35.97%` | **`98.89%`** | Fixed CO₂ dilution units & eliminated sawtooth crossing over `800 ppm` |
+| **PM2.5 Compliance** | `0.00%` | **`95.76%`** | Increased PM2.5 penalty (`beta = 500`) so purifier clears below `15 µg/m³` instead of stopping at `~15.2` |
+| **Total 24h Energy** | `19,854.83 Wh` (`19.85 kWh`) | **`13,462.13 Wh` (`13.46 kWh`)** | **~32.2% energy saved** by stopping `0% ↔ 100%` chattering and leveraging cool outdoor air |
+| **Dynamic Scenarios & Faults** | Static `8` people, no faults | **Crowd, Heat/Dust Spike & 60-min Fault** | Added `Exhaust Fan` fault fallback (`60/60` mins covered) and `response_time` ramping |
 
 ---
 
