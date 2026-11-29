@@ -109,7 +109,7 @@ While polishing and testing the project, we fixed several bugs and upgraded the 
 
 ---
 
-## 6. Results & What Each Output Means
+## 6. Results & What Each Output Means - ( The project has been further improved after the original submission deadline, with updates to the implementation, device coordination, optimisation logic, and simulation. )
 
 Run the simulation anytime with:
 
